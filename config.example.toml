@@ -1,0 +1,2 @@
+# Copy to config.toml and set your endpoint.
+url = "https://your-service.example/messages"

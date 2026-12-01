@@ -27,24 +27,34 @@ uv run message-mcp
 }
 ```
 
-## Где реализовать отправку
+## Настройка отправки
 
-В `src/message_mcp/sender.py` замените тело `send_message(text)` своей реализацией.
-Сейчас оно намеренно выбрасывает `NotImplementedError`: MCP возвращает ошибку,
-а не ложное подтверждение отправки. После реальной отправки возвращайте строку
-с подтверждением или ID сообщения. Пустой и состоящий из пробелов текст отклоняется;
-остальной текст передаётся без изменений.
+Скопируйте `config.example.toml` в `config.toml` и укажите URL:
 
-HTTP-клиент можно использовать так (это пример, а не готовая отправка):
-
-```python
-from message_mcp.http import HTTPClient
-
-with HTTPClient(headers={"Accept": "application/json"}) as client:
-    data = client.request_json("POST", "https://your-service.example/messages", json={"text": text})
-    response = client.get("https://your-service.example/status", params={"id": "123"})
-    print(response.status_code, response.text)  # Только вне stdio-сервера!
+```toml
+url = "https://your-service.example/messages"
 ```
+
+По умолчанию файл ищется в текущей рабочей директории. Для другого расположения
+задайте переменную окружения `MESSAGE_MCP_CONFIG` с абсолютным путём к TOML-файлу.
+В настройках MCP-клиента её можно указать в поле `env` рядом с `command` и `args`:
+
+```json
+"env": {"MESSAGE_MCP_CONFIG": "/absolute/path/config.toml"}
+```
+
+При каждом вызове `send_message(text)` сервер читает конфиг и отправляет POST на `url`
+с JSON-телом `{"message": text}` и `Content-Type: application/json`.
+Пустой или состоящий из пробелов текст отклоняется, остальной передаётся без изменений.
+Ответ 2xx (включая 204 без тела) возвращает подтверждение приёма запроса сервером;
+тело ответа не разбирается. Это не гарантия фактической доставки получателю.
+Ошибки конфигурации, HTTP-статусы вне 2xx, таймауты и сетевые ошибки возвращаются
+как ошибки инструмента MCP. Редиректы не выполняются, автоматических повторов нет.
+Локальный `config.toml` исключён из Git.
+
+## HTTP-клиент
+
+В `src/message_mcp/http.py` доступны вспомогательные методы:
 
 - `get`, `post`, `put`, `patch`, `delete`, `head`, `options` и `request` возвращают `requests.Response`.
 - `request_json` разбирает JSON, для пустого тела возвращает `None`.
@@ -68,4 +78,4 @@ uv run --locked python -m unittest discover -s tests -v
 
 Тесты проверяют HTTP-запросы к локальному серверу, JSON, ошибки и отсутствие повторов,
 а также настоящий MCP-сеанс по stdio с регистрацией единственного инструмента.
-Внешняя отправка не реализована и не тестируется.
+Отправка POST проверяется на локальном HTTP-сервере через MCP. Внешний endpoint требует вашего URL в конфиге.

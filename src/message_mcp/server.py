@@ -4,6 +4,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
 from message_mcp import sender
+from message_mcp.config import ConfigError
 from message_mcp.http import HTTPClientError
 
 mcp = FastMCP("message-mcp")
@@ -16,9 +17,7 @@ def send_message(text: str) -> str:
         raise ToolError("Message text must not be blank")
     try:
         return sender.send_message(text)
-    except NotImplementedError:
-        raise ToolError("Message delivery is not implemented yet") from None
-    except HTTPClientError as exc:
+    except (HTTPClientError, ConfigError) as exc:
         raise ToolError(str(exc)) from None
 
 
