@@ -1,0 +1,13 @@
+[project]
+name = "message-mcp"
+version = "0.1.0"
+description = "A minimal MCP server with a requests HTTP helper"
+requires-python = ">=3.14,<3.15"
+dependencies = ["mcp>=1.26,<2", "requests>=2.32.5,<3"]
+
+[project.scripts]
+message-mcp = "message_mcp.server:main"
+
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
