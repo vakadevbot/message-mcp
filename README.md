@@ -3,29 +3,57 @@
 Минимальный MCP-сервер на **Python 3.14** с одним инструментом `send_message(text)`.
 Транспорт — stdio, HTTP-клиент — `requests`.
 
-## Установка и запуск
+## Установка: pip + venv
 
-С установленным [uv](https://docs.astral.sh/uv/):
+Нужен установленный **Python 3.14**. Зависимости описаны в `pyproject.toml`;
+`pip install -e .` установит их вместе с проектом в режиме разработки.
+
+### Windows (PowerShell)
+
+Установите Python 3.14 с [python.org](https://www.python.org/downloads/windows/)
+и Git. Затем выполните:
+
+```powershell
+git clone --branch master https://github.com/vakadevbot/message-mcp.git
+cd message-mcp
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+Copy-Item config.example.toml config.toml
+notepad config.toml
+```
+
+Если репозиторий уже скачан, начните с перехода в его каталог. Если `config.toml`
+уже существует, сохраните его настройки и пропустите `Copy-Item`.
+В `config.toml` укажите URL, как описано ниже.
+
+Для ручного запуска из каталога репозитория:
+
+```powershell
+.\.venv\Scripts\python.exe -m message_mcp.server
+```
+
+Активация окружения не требуется: команды используют Python прямо из `.venv`.
+Это также позволяет обойтись без изменения PowerShell Execution Policy.
+
+### Linux / macOS
 
 ```sh
-uv python install 3.14
-uv sync --locked
-uv run message-mcp
+git clone --branch master https://github.com/vakadevbot/message-mcp.git
+cd message-mcp
+python3.14 -m venv .venv
+.venv/bin/python -m pip install -e .
+cp -n config.example.toml config.toml
+# Укажите свой URL в config.toml перед отправкой.
+.venv/bin/python -m message_mcp.server
 ```
 
 Сервер ожидает MCP-запросы через stdin, это не интерактивная консоль.
-Пример настройки MCP-клиента (замените путь на свой):
+При подключении к OpenCode он запускается автоматически; отдельный ручной запуск
+не нужен. Для остановки ручного запуска нажмите Ctrl+C.
 
-```json
-{
-  "mcpServers": {
-    "message": {
-      "command": "uv",
-      "args": ["--directory", "/absolute/path/message-mcp", "run", "--locked", "message-mcp"]
-    }
-  }
-}
-```
+Если раньше использовалось окружение другого менеджера пакетов, создайте новое
+через `python -m venv` (например, `.venv-pip`) и используйте его путь в командах
+и настройках OpenCode. Готовое виртуальное окружение между Linux и Windows не переносится.
 
 ## Настройка отправки
 
@@ -37,11 +65,7 @@ url = "https://your-service.example/messages"
 
 По умолчанию файл ищется в текущей рабочей директории. Для другого расположения
 задайте переменную окружения `MESSAGE_MCP_CONFIG` с абсолютным путём к TOML-файлу.
-В настройках MCP-клиента её можно указать в поле `env` рядом с `command` и `args`:
-
-```json
-"env": {"MESSAGE_MCP_CONFIG": "/absolute/path/config.toml"}
-```
+В OpenCode используйте для неё поле `environment`, как в примере ниже.
 
 При каждом вызове `send_message(text)` сервер читает конфиг и отправляет POST на `url`
 с JSON-телом `{"message": text}` и `Content-Type: application/json`.
@@ -51,6 +75,96 @@ url = "https://your-service.example/messages"
 Ошибки конфигурации, HTTP-статусы вне 2xx, таймауты и сетевые ошибки возвращаются
 как ошибки инструмента MCP. Редиректы не выполняются, автоматических повторов нет.
 Локальный `config.toml` исключён из Git.
+
+## Подключение к OpenCode на Windows
+
+1. Выполните установку выше и заполните `config.toml`.
+2. Проверьте версию OpenCode командой `opencode --version`: форматы конфигурации
+   для 1.x и 2.x отличаются.
+3. Создайте `opencode.json` в каталоге проекта, из которого будете запускать OpenCode.
+   Чтобы подключение работало во всех проектах, используйте глобальный файл
+   `%USERPROFILE%\.config\opencode\opencode.json` (при стандартном расположении конфигурации).
+   Если файл уже есть, добавьте только настройки MCP, сохранив остальные параметры.
+
+Замените `C:/projects/message-mcp` на **абсолютный путь** к своему checkout.
+В JSON удобно использовать `/`; для обратного слеша требуется экранирование `\\`.
+Команда запускает Python из виртуального окружения без активации и не зависит от
+рабочего каталога OpenCode. Путь к конфигу отправки также абсолютный.
+
+### OpenCode 2.x
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "message": {
+        "type": "local",
+        "command": [
+          "C:/projects/message-mcp/.venv/Scripts/python.exe",
+          "-m",
+          "message_mcp.server"
+        ],
+        "environment": {
+          "MESSAGE_MCP_CONFIG": "C:/projects/message-mcp/config.toml"
+        }
+      }
+    }
+  }
+}
+```
+
+### OpenCode 1.x
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "message": {
+      "type": "local",
+      "command": [
+        "C:/projects/message-mcp/.venv/Scripts/python.exe",
+        "-m",
+        "message_mcp.server"
+      ],
+      "enabled": true,
+      "environment": {
+        "MESSAGE_MCP_CONFIG": "C:/projects/message-mcp/config.toml"
+      }
+    }
+  }
+}
+```
+
+### Проверка подключения
+
+Перезапустите OpenCode после изменения его конфигурации. Из каталога проекта выполните:
+
+```powershell
+opencode mcp list
+opencode
+```
+
+У сервера `message` должен быть статус подключения. Затем попросите OpenCode:
+
+> Используй инструмент send_message сервера message и отправь текст «Привет».
+
+Этот вызов отправит реальный POST на URL из `config.toml`. Статус подключения
+проверяет запуск MCP, а доступность endpoint проверяется только при вызове инструмента.
+
+Если подключение не работает:
+
+- `No module named message_mcp`: выполните `-m pip install -e .` именно тем
+  `python.exe`, который указан в `command`, из каталога репозитория.
+- Процесс не запускается: проверьте абсолютный путь к `.venv/Scripts/python.exe`.
+- Ошибка схемы OpenCode: выберите пример для своей версии — в 2.x серверы
+  находятся в `mcp.servers`, в 1.x — непосредственно в `mcp`.
+- `Cannot read config file`: проверьте путь `MESSAGE_MCP_CONFIG` в `environment`.
+- HTTP-ошибка или таймаут: проверьте URL и доступность сервиса отправки.
+
+Формат сверён с официальной документацией OpenCode:
+[2.x](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/content/mcp-servers.mdx),
+[1.x](https://github.com/anomalyco/opencode/blob/dev/services/site/src/docs/v1/content/mcp-servers.mdx).
 
 ## HTTP-клиент
 
@@ -72,8 +186,16 @@ Git, но автоматически не загружается. Не пиши�
 
 ## Проверки
 
+Windows (PowerShell):
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+Linux / macOS:
+
 ```sh
-uv run --locked python -m unittest discover -s tests -v
+.venv/bin/python -m unittest discover -s tests -v
 ```
 
 Тесты проверяют HTTP-запросы к локальному серверу, JSON, ошибки и отсутствие повторов,
