@@ -1,11 +1,14 @@
 """MCP stdio entry point. Do not write application logs to stdout."""
 
+import sys
+
 from mcp.server.fastmcp import FastMCP
 from mcp.server.fastmcp.exceptions import ToolError
 
 from message_mcp import sender
 from message_mcp.config import ConfigError
 from message_mcp.http import HTTPClientError
+from message_mcp.output_log import run_logged
 
 mcp = FastMCP("message-mcp")
 
@@ -22,7 +25,7 @@ def send_message(text: str) -> str:
 
 
 def main() -> None:
-    mcp.run(transport="stdio")
+    raise SystemExit(run_logged([sys.executable, "-m", "message_mcp.worker"]))
 
 
 if __name__ == "__main__":
